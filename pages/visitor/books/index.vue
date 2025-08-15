@@ -1,0 +1,121 @@
+<template>
+  <div class="container py-5">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <h3 class="mb-0">Books</h3>
+      <div class="d-flex gap-2">
+        <NuxtLink to="/visitor/loans" class="btn btn-outline-primary btn-sm">Ödünçlerim</NuxtLink>
+        <NuxtLink to="/visitor/borrow" class="btn btn-primary btn-sm">Kitap Ödünç Al</NuxtLink>
+        <button class="btn btn-outline-secondary btn-sm" @click="refresh">Refresh</button>
+        <button class="btn btn-danger btn-sm" @click="logout">Logout</button>
+      </div>
+    </div>
+
+    
+    
+    <div v-if="pending" class="d-flex justify-content-center align-items-center py-5">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading...</span>
+      </div>
+      <p class="ms-3 text-muted">Book loading...</p>
+    </div>
+    <div v-else-if="errorMsg" class="alert alert-danger text-center shadow-sm" role="alert">
+      <strong>Hata!</strong> {{ errorMsg }}
+    </div>
+    <div v-else-if="books.length === 0" class="alert alert-info text-center shadow-sm" role="alert">
+      Hiç kitap bulunamadı.
+    </div>
+
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4" v-else>
+      <div class="col" v-for="b in books" :key="b.id">
+        <NuxtLink :to="`/visitor/books/${b.id}`" class="text-decoration-none h-100">
+          <div class="card h-100 shadow-sm border-0 transition-3d-hover">
+            <div class="card-body d-flex flex-column p-4">
+              <h5 class="card-title fw-bold text-truncate text-primary mb-1">{{ b.name }}</h5>
+              <div class="d-flex align-items-center text-muted mb-2">
+                <i class="bi bi-person me-1"></i>
+                <small>{{ b.author?.name || 'Bilinmeyen Yazar' }}</small>
+                <span class="mx-2">•</span>
+                <i class="bi bi-tag me-1"></i>
+                <small>{{ b.genre?.name || 'Tür yok' }}</small>
+              </div>
+              
+              <hr class="my-2">
+              <p class="card-text text-muted flex-grow-1 text-truncate-3-lines">{{ b.description }}</p>
+
+              <div class="d-flex justify-content-between align-items-end mt-auto pt-3">
+                <span class="badge bg-light text-dark fw-normal rounded-pill">
+                  <i class="bi bi-calendar me-1"></i>
+                  {{ formatYear(b.published_year) }}
+                </span>
+                <span class="badge bg-primary fw-bold rounded-pill">
+                  {{ b.pages }} sayfa
+                </span>
+              </div>
+            </div>
+          </div>
+        </NuxtLink>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+@import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css");
+
+.transition-3d-hover {
+  transition: transform 0.25s ease-in-out, box-shadow 0.25s ease-in-out;
+}
+
+.transition-3d-hover:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+
+.text-truncate-3-lines {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>
+  
+<script setup lang="ts">
+
+  import { computed, ref } from 'vue'
+  import { useRouter } from 'vue-router'
+  
+  const router = useRouter()
+  const errorMsg = ref<string>('')
+  
+  // localStorage sadece client’ta var → useFetch'i client’ta çalıştırıyoruz
+  const token = process.client ? localStorage.getItem('access_token') : null
+  
+  const { data, pending, error, refresh } = await useFetch('http://localhost:8080/api/books', {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    server: false,           // SSR'da çalışmasın, client’ta çalışsın
+    onResponseError({ response }) {
+      if (response?.status === 401) {
+        // yetkisiz → login'e yönlendir
+        router.push('/login')
+      } else {
+        errorMsg.value = response?._data?.message || 'Liste alınırken bir hata oluştu.'
+      }
+    }
+  })
+  
+  const books = computed(() => Array.isArray(data.value) ? data.value : [])
+  
+  function formatYear(dateStr?: string) {
+    if (!dateStr) return '—'
+    // "1994-09-22" gibi geliyorsa sadece yılı göster
+    return new Date(dateStr).getFullYear() || dateStr
+  }
+  const logout = () => {
+  localStorage.removeItem('access_token')
+  localStorage.removeItem('token_type')
+  localStorage.removeItem('role')
+  router.push('/login')
+}
+</script>
+  
