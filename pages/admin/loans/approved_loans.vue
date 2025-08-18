@@ -57,65 +57,84 @@
       </div>
     </div>
   </template>
-  
-  <script setup lang="ts">
-  import { ref, onMounted } from 'vue'
-  import { useRouter } from 'vue-router'
-  
-  definePageMeta({ layout: 'sidebar' })
-  
-  const router = useRouter()
-  const approvedLoans = ref<any[]>([])
-  const pending = ref(true)
-  const errorMsg = ref('')
-  
-  // Onaylanmış ödünç alma isteklerini API'den çekme
-  const fetchApprovedLoans = async () => {
-    pending.value = true
-    try {
-      const token = localStorage.getItem('access_token')
-      const headers = token ? { Authorization: `Bearer ${token}` } : {}
-      const res = await $fetch('http://localhost:8080/api/loans_approved', { headers })
-      approvedLoans.value = res
-  
-    } catch (err: any) {
-      if (err?.response?.status === 401) {
-        router.push('/login')
-      } else {
-        errorMsg.value = err?.response?._data?.message || 'Onaylanmış ödünç alma istekleri alınırken bir hata oluştu.'
-      }
-    } finally {
-      pending.value = false
+  <script lang="ts">
+import { defineComponent } from 'vue'
+
+type ApprovedLoan = any
+
+export default defineComponent({
+  name: 'ApprovedLoansPage',
+
+  // Sadece sayfa metası için setup kullanıyoruz (Options API ile birlikte çalışır)
+  setup() {
+    definePageMeta({ layout: 'sidebar' })
+    return {}
+  },
+
+  data() {
+    return {
+      approvedLoans: [] as ApprovedLoan[],
+      pending: true as boolean,
+      errorMsg: '' as string
     }
-  }
-  
-  onMounted(fetchApprovedLoans)
-  
-  // Listeyi yeniden yükleme
-  const refresh = () => fetchApprovedLoans()
-  
-  // Kitabı teslim etme
-  const borrowBook = async (id: number) => {
-    if (confirm('Kitabın kullanıcıya teslim edildiğini onaylıyor musunuz? Bu işlem geri alınamaz.')) {
+  },
+
+  mounted() {
+    this.fetchApprovedLoans()
+  },
+
+  methods: {
+    async fetchApprovedLoans() {
+      this.pending = true
       try {
-        const token = localStorage.getItem('access_token')
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
+        const res = await $fetch<ApprovedLoan[]>('http://localhost:8080/api/loans_approved', { headers })
+        this.approvedLoans = res
+        this.errorMsg = ''
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          this.$router.push('/login')
+        } else {
+          this.errorMsg = err?.response?._data?.message || 'Onaylanmış ödünç alma istekleri alınırken bir hata oluştu.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
+
+    refresh() {
+      this.fetchApprovedLoans()
+    },
+
+    async borrowBook(id: number) {
+      if (!confirm('Kitabın kullanıcıya teslim edildiğini onaylıyor musunuz? Bu işlem geri alınamaz.')) return
+
+      try {
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
         await $fetch(`http://localhost:8080/api/loans/${id}/borrowed`, {
           method: 'PUT',
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
+          headers
         })
-        // UI'da teslim edilen kitabı listeden kaldır
-        approvedLoans.value = approvedLoans.value.filter(loan => loan.id !== id)
+
+        // UI'da teslim edilen kaydı listeden kaldır
+        this.approvedLoans = this.approvedLoans.filter((loan: any) => loan.id !== id)
         alert('Kitap başarıyla teslim edildi!')
       } catch (err: any) {
         if (err?.response?.status === 401) {
-          router.push('/login')
+          this.$router.push('/login')
         } else {
-          errorMsg.value = err?.response?._data?.message || 'Kitap teslim edilirken bir hata oluştu.'
+          this.errorMsg = err?.response?._data?.message || 'Kitap teslim edilirken bir hata oluştu.'
         }
       }
     }
   }
-  </script>
+})
+</script>
+
   
   <style scoped>
   @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css");

@@ -9,16 +9,18 @@
         <button class="btn btn-danger btn-sm" @click="logout">Logout</button>
       </div>
     </div>
-    
+
     <div v-if="pending" class="d-flex justify-content-center align-items-center py-5">
       <div class="spinner-border text-primary" role="status">
         <span class="visually-hidden">Loading...</span>
       </div>
       <p class="ms-3 text-muted">Loading books...</p>
     </div>
+
     <div v-else-if="errorMsg" class="alert alert-danger text-center shadow-sm" role="alert">
       <strong>Error!</strong> {{ errorMsg }}
     </div>
+
     <div v-else-if="books.length === 0" class="alert alert-info text-center shadow-sm" role="alert">
       No books found.
     </div>
@@ -29,6 +31,7 @@
           <div class="card h-100 shadow-sm border-0 transition-3d-hover">
             <div class="card-body d-flex flex-column p-4">
               <h5 class="card-title fw-bold text-truncate text-primary mb-1">{{ b.name }}</h5>
+
               <div class="d-flex align-items-center text-muted mb-2">
                 <i class="bi bi-person me-1"></i>
                 <small>{{ b.author?.name || 'Unknown Author' }}</small>
@@ -36,8 +39,8 @@
                 <i class="bi bi-tag me-1"></i>
                 <small>{{ b.genre?.name || 'No genre' }}</small>
               </div>
-              
-              <hr class="my-2">
+
+              <hr class="my-2" />
               <p class="card-text text-muted flex-grow-1 text-truncate-3-lines">{{ b.description }}</p>
 
               <div class="d-flex justify-content-between align-items-end mt-auto pt-3">
@@ -63,12 +66,10 @@
 .transition-3d-hover {
   transition: transform 0.25s ease-in-out, box-shadow 0.25s ease-in-out;
 }
-
 .transition-3d-hover:hover {
   transform: translateY(-5px);
   box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
 }
-
 .text-truncate-3-lines {
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -77,42 +78,83 @@
   text-overflow: ellipsis;
 }
 </style>
-  
-<script setup lang="ts">
 
-  import { computed, ref } from 'vue'
-  import { useRouter } from 'vue-router'
-  
-  const router = useRouter()
-  const errorMsg = ref<string>('')
-  
-  // localStorage is only available on the client -> we run useFetch on the client
-  const token = process.client ? localStorage.getItem('access_token') : null
-  
-  const { data, pending, error, refresh } = await useFetch('http://localhost:8080/api/books', {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    server: false,      // Don't run on SSR, run on client
-    onResponseError({ response }) {
-      if (response?.status === 401) {
-        // unauthorized -> redirect to login
-        router.push('/login')
-      } else {
-        errorMsg.value = response?._data?.message || 'An error occurred while fetching the list.'
-      }
+<script lang="ts">
+import { defineComponent } from 'vue'
+
+type Author = { id: number; name: string }
+type Genre = { id: number; name: string }
+type Book = {
+  id: number
+  name: string
+  description?: string
+  author?: Author | null
+  genre?: Genre | null
+  pages: number
+  // API bazen "YYYY-MM-DD" ya da "DD.MM.YYYY" gönderebilir → string tutuyoruz
+  published_year?: string
+}
+
+export default defineComponent({
+  name: 'VisitorBooksPage',
+
+  data() {
+    return {
+      books: [] as Book[],
+      pending: true as boolean,
+      errorMsg: '' as string
     }
-  })
-  
-  const books = computed(() => Array.isArray(data.value) ? data.value : [])
-  
-  function formatYear(dateStr?: string) {
-    if (!dateStr) return '—'
-    // if it comes as "1994-09-22", show only the year
-    return new Date(dateStr).getFullYear() || dateStr
+  },
+
+  mounted() {
+    // yalnızca istemci tarafında localStorage var → mounted'ta çekiyoruz
+    this.fetchBooks()
+  },
+
+  methods: {
+    async fetchBooks() {
+      this.pending = true
+      try {
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
+        const res = await $fetch<Book[]>('http://localhost:8080/api/books', {
+          headers
+        })
+        this.books = res.data
+        this.errorMsg = ''
+      } catch (err: any) {
+        const status = err?.response?.status
+        if (status === 401) {
+          this.$router.push('/login')
+        } else {
+          this.errorMsg = err?.response?._data?.message || 'An error occurred while fetching the list.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
+
+    refresh() {
+      this.fetchBooks()
+    },
+
+    logout() {
+      if (process.client) {
+        localStorage.removeItem('access_token')
+        localStorage.removeItem('token_type')
+        localStorage.removeItem('role')
+      }
+      this.$router.push('/login')
+    },
+
+    // "1994-09-22" | "22.09.1994" | "1994" → sadece yılı döndür
+    formatYear(input?: string) {
+      if (!input) return '—'
+      // 4 haneli yıl ara
+      const match = input.match(/(\d{4})/)
+      return match ? match[1] : '—'
+    }
   }
-  const logout = () => {
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('token_type')
-    localStorage.removeItem('role')
-    router.push('/login')
-  }
+})
 </script>

@@ -60,65 +60,84 @@
     </div>
   </template>
   
-  <script setup lang="ts">
-  import { ref, onMounted } from 'vue'
-  import { useRouter } from 'vue-router'
-  
-  definePageMeta({ layout: 'sidebar' })
-  
-  const router = useRouter()
-  const borrowedLoans = ref<any[]>([])
-  const pending = ref(true)
-  const errorMsg = ref('')
-  
-  const fetchBorrowedLoans = async () => {
-    pending.value = true
-    try {
-      const token = localStorage.getItem('access_token')
-      const headers = token ? { Authorization: `Bearer ${token}` } : {}
-      const res = await $fetch('http://localhost:8080/api/loans/borrowed', { headers })
-      borrowedLoans.value = res
-  
-    } catch (err: any) {
-      if (err?.response?.status === 401) {
-        router.push('/login')
-      } else {
-        errorMsg.value = err?.response?._data?.message || 'An error occurred while fetching borrowed books.'
-      }
-    } finally {
-      pending.value = false
+  <script lang="ts">
+import { defineComponent } from 'vue'
+
+type BorrowedLoan = any
+
+export default defineComponent({
+  name: 'BorrowedLoansPage',
+
+  // Yalnızca sayfa metası için setup kullanımı (Options API ile birlikte çalışır)
+  setup() {
+    definePageMeta({ layout: 'sidebar' })
+    return {}
+  },
+
+  data() {
+    return {
+      borrowedLoans: [] as BorrowedLoan[],
+      pending: true as boolean,
+      errorMsg: '' as string
     }
-  }
-  
-  onMounted(fetchBorrowedLoans)
-  
-  const refresh = () => fetchBorrowedLoans()
-  
-  const isOverdue = (dueDate: string) => {
-    return new Date(dueDate) < new Date()
-  }
-  
-  const returnBook = async (id: number) => {
-    if (confirm('Are you sure you want to confirm the book has been returned? This action is irreversible.')) {
+  },
+
+  mounted() {
+    this.fetchBorrowedLoans()
+  },
+
+  methods: {
+    async fetchBorrowedLoans() {
+      this.pending = true
       try {
-        const token = localStorage.getItem('access_token')
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+        const res = await $fetch<BorrowedLoan[]>('http://localhost:8080/api/loans/borrowed', { headers })
+        this.borrowedLoans = res
+        this.errorMsg = ''
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          this.$router.push('/login')
+        } else {
+          this.errorMsg = err?.response?._data?.message || 'An error occurred while fetching borrowed books.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
+
+    refresh() {
+      this.fetchBorrowedLoans()
+    },
+
+    isOverdue(dueDate: string) {
+      return new Date(dueDate) < new Date()
+    },
+
+    async returnBook(id: number) {
+      if (!confirm('Are you sure you want to confirm the book has been returned? This action is irreversible.')) return
+      try {
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
         await $fetch(`http://localhost:8080/api/loans/${id}/returned`, {
           method: 'PUT',
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
+          headers
         })
-        borrowedLoans.value = borrowedLoans.value.filter(loan => loan.id !== id)
+        this.borrowedLoans = this.borrowedLoans.filter((loan: any) => loan.id !== id)
         alert('Book returned successfully!')
       } catch (err: any) {
         if (err?.response?.status === 401) {
-          router.push('/login')
+          this.$router.push('/login')
         } else {
-          errorMsg.value = err?.response?._data?.message || 'An error occurred while returning the book.'
+          this.errorMsg = err?.response?._data?.message || 'An error occurred while returning the book.'
         }
       }
     }
   }
-  </script>
-  
+})
+</script>
+
+
   <style scoped>
   @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css");
   </style>

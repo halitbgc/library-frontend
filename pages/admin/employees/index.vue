@@ -110,80 +110,101 @@
   </template>
 
   
-  <script setup lang="ts">
-  import { ref, onMounted } from 'vue'
-  import { useRouter } from 'vue-router'
-  
-  definePageMeta({ layout: 'sidebar' })
-  
-  const router = useRouter()
-  const pending = ref(true)
-  const errorMsg = ref('')
-  
-  type Employee = {
-    id: number;
-    name: string;
-    surname: string;
-    birthday: string;
-    email: string;
-    email_verified_at: string | null;
-    created_at: string;
-    updated_at: string;
-    role: 'admin' | 'employee';
-  }
-  
-  const employees = ref<Employee[]>([])
-  
-  const showModal = ref(false)
-  const selectedEmployee = ref<Employee | null>(null)
-  
-  const fetchEmployees = async () => {
-    pending.value = true
-    try {
-      const token = localStorage.getItem('access_token')
-      const headers = token ? { Authorization: `Bearer ${token}` } : {}
-      const res = await $fetch<Employee[]>('http://localhost:8080/api/users/employees', { headers })
-      employees.value = res
-    } catch (err: any) {
-      if (err?.response?.status === 401) {
-        router.push('/login')
-      } else {
-        errorMsg.value = err?.response?._data?.message || 'Çalışan verileri alınırken bir hata oluştu.'
-      }
-    } finally {
-      pending.value = false
+  <script lang="ts">
+import { defineComponent } from 'vue'
+
+type Employee = {
+  id: number
+  name: string
+  surname: string
+  birthday: string
+  email: string
+  email_verified_at: string | null
+  created_at: string
+  updated_at: string
+  role: 'admin' | 'employee'
+}
+
+export default defineComponent({
+  name: 'EmployeesListPage',
+
+  // Sadece sayfa metası için setup kullanıyoruz (Options API ile birlikte çalışır)
+  setup() {
+    definePageMeta({ layout: 'sidebar' })
+    return {}
+  },
+
+  data() {
+    return {
+      pending: true as boolean,
+      errorMsg: '' as string,
+      employees: [] as Employee[],
+
+      showModal: false as boolean,
+      selectedEmployee: null as Employee | null
     }
-  }
-  
-  onMounted(fetchEmployees)
-  
-  const refresh = () => fetchEmployees()
-  
-  const showEmployeeDetails = (employee: Employee) => {
-    selectedEmployee.value = employee
-    showModal.value = true
-  }
-  
-  const deleteEmployee = async (id: number) => {
-    if (confirm('Bu çalışanı silmek istediğinizden emin misiniz?')) {
+  },
+
+  mounted() {
+    this.fetchEmployees()
+  },
+
+  methods: {
+    async fetchEmployees() {
+      this.pending = true
       try {
-        const token = localStorage.getItem('access_token')
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
+        const res = await $fetch<Employee[]>('http://localhost:8080/api/users/employees', { headers })
+        this.employees = res
+        this.errorMsg = ''
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          this.$router.push('/login')
+        } else {
+          this.errorMsg = err?.response?._data?.message || 'Çalışan verileri alınırken bir hata oluştu.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
+
+    refresh() {
+      this.fetchEmployees()
+    },
+
+    showEmployeeDetails(employee: Employee) {
+      this.selectedEmployee = employee
+      this.showModal = true
+    },
+
+    async deleteEmployee(id: number) {
+      if (!confirm('Bu çalışanı silmek istediğinizden emin misiniz?')) return
+
+      try {
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
         await $fetch(`http://localhost:8080/api/users/${id}`, {
           method: 'DELETE',
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
+          headers
         })
-        employees.value = employees.value.filter(employee => employee.id !== id)
+
+        this.employees = this.employees.filter(e => e.id !== id)
         alert('Çalışan başarıyla silindi!')
       } catch (err: any) {
         if (err?.response?.status === 401) {
-          router.push('/login')
+          this.$router.push('/login')
         } else {
-          errorMsg.value = err?.response?._data?.message || 'Çalışan silinirken bir hata oluştu.'
+          this.errorMsg = err?.response?._data?.message || 'Çalışan silinirken bir hata oluştu.'
         }
       }
     }
   }
-  </script>
+})
+</script>
+
   
   <style scoped>
   @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css");

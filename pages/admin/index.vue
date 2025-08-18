@@ -108,11 +108,8 @@
     </div>
   </section>
 </template>
-
-<script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-
-definePageMeta({ layout: 'sidebar' })
+<script lang="ts">
+import { defineComponent } from 'vue'
 
 type DashboardRes = {
   countBooks: number
@@ -120,39 +117,65 @@ type DashboardRes = {
   countUsers: number
 }
 
-const errorMsg = ref('')
-const dashboardData = ref<DashboardRes | null>(null)
-const pending = ref(true)
+export default defineComponent({
+  name: 'AdminDashboardPage',
 
-const fetchDashboard = async () => {
-  pending.value = true
-  try {
-    const token = localStorage.getItem('access_token')
-    const res = await $fetch<DashboardRes>('http://localhost:8080/api/dashboard', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
-    })
-    dashboardData.value = res
-  } catch (err: any) {
-    if (err?.response?.status === 401) {
-      navigateTo('/login')
-    } else {
-      errorMsg.value = err?.response?._data?.message || 'An error occurred while fetching dashboard data.'
+  // Sadece sayfa metası için setup kullanıyoruz (Options API ile birlikte çalışır)
+  setup() {
+    definePageMeta({ layout: 'sidebar' })
+    return {}
+  },
+
+  data() {
+    return {
+      errorMsg: '' as string,
+      dashboardData: null as DashboardRes | null,
+      pending: true as boolean
     }
-  } finally {
-    pending.value = false
+  },
+
+  computed: {
+    dashboard(): DashboardRes {
+      return this.dashboardData ?? {
+        countBooks: 0,
+        countLoans: 0,
+        countUsers: 0
+      }
+    }
+  },
+
+  mounted() {
+    this.fetchDashboard()
+  },
+
+  methods: {
+    async fetchDashboard() {
+      this.pending = true
+      try {
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const res = await $fetch<DashboardRes>('http://localhost:8080/api/dashboard', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        })
+        this.dashboardData = res
+        this.errorMsg = ''
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          this.$router.push('/login')
+        } else {
+          this.errorMsg = err?.response?._data?.message || 'An error occurred while fetching dashboard data.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
+
+    refresh() {
+      this.fetchDashboard()
+    }
   }
-}
-
-onMounted(fetchDashboard)
-
-const dashboard = computed(() => dashboardData.value ?? {
-  countBooks: 0,
-  countLoans: 0,
-  countUsers: 0
 })
-
-const refresh = () => fetchDashboard()
 </script>
+
 
 <style scoped>
 .quick-link-card { transition: transform .2s ease-in-out, box-shadow .2s ease-in-out; }

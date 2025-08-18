@@ -1,10 +1,10 @@
 <template>
   <div class="container py-5">
-      <button class="btn btn-link text-decoration-none mb-3" @click="goBack">
-          ← Go Back
-      </button>
+    <button class="btn btn-link text-decoration-none mb-3" @click="goBack">
+      ← Go Back
+    </button>
     <h3 class="mb-4">Borrow a Book</h3>
-      
+
     <!-- Message -->
     <div v-if="message" :class="['alert', success ? 'alert-success' : 'alert-danger']">
       {{ message }}
@@ -42,73 +42,105 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+<script lang="ts">
+import { defineComponent } from 'vue'
 
-// Format date to YYYY-MM-DD
-function formatDate(date) {
-  return date.toISOString().split('T')[0]
-}
+type Author = { id: number; name: string }
+type Book    = { id: number; name: string; author?: Author | null }
 
-// Format to DD.MM.YYYY for user-friendly display
-function formatReadable(date) {
-  return date.toLocaleDateString('en-US')
-}
+export default defineComponent({
+  name: 'BorrowBookPage',
 
-const todayDate = new Date()
-const maxDate = new Date()
-maxDate.setDate(todayDate.getDate() + 14)
+  data() {
+    const todayDate = new Date()
+    const maxDate = new Date()
+    maxDate.setDate(todayDate.getDate() + 14)
 
-const today = formatDate(todayDate)
-const maxDueDate = formatDate(maxDate)
-const maxDueDateReadable = formatReadable(maxDate)
+    const formatDate = (d: Date) => d.toISOString().split('T')[0]
+    const formatReadable = (d: Date) => d.toLocaleDateString('en-US')
 
-const router = useRouter()
-const token = process.client ? localStorage.getItem('access_token') : null
+    return {
+      // ui state
+      pending: false as boolean,
+      message: '' as string,
+      success: false as boolean,
 
-const selectedBookId = ref('')
-const dueDate = ref('')
-const message = ref('')
-const success = ref(false)
+      // lists & form
+      books: [] as Book[],
+      selectedBookId: '' as string | number,
+      dueDate: '' as string,
 
-// Fetch books
-const { data, pending, error } = await useFetch('http://localhost:8080/api/books', {
-  headers: token ? { Authorization: `Bearer ${token}` } : {},
-  server: false,
-  onResponseError({ response }) {
-    if (response?.status === 401) router.push('/login')
-    else message.value = response?._data?.message || 'Failed to load books.'
+      // date constraints
+      today: formatDate(todayDate),
+      maxDueDate: formatDate(maxDate),
+      maxDueDateReadable: formatReadable(maxDate)
+    }
+  },
+
+  mounted() {
+    // sadece client'ta localStorage erişilebilir
+    this.fetchBooks()
+  },
+
+  methods: {
+    async fetchBooks() {
+      this.pending = true
+      try {
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
+        const res = await $fetch<Book[]>('http://localhost:8080/api/books', {
+          headers
+        })
+        this.books = res.data
+        this.message = ''
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          this.$router.push('/login')
+        } else {
+          this.success = false
+          this.message = err?.response?._data?.message || 'Failed to load books.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
+
+    async submitBorrow() {
+      if (!this.selectedBookId || !this.dueDate) return
+      this.pending = true
+      try {
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
+        await $fetch('http://localhost:8080/api/loans', {
+          method: 'POST',
+          headers,
+          body: {
+            book_id: this.selectedBookId,
+            due_date: this.dueDate
+          }
+        })
+
+        this.success = true
+        this.message = 'Loan request sent successfully.'
+        this.selectedBookId = ''
+        this.dueDate = ''
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          this.$router.push('/login')
+        } else {
+          this.success = false
+          this.message = err?.response?._data?.message || 'Operation failed.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
+
+    goBack() {
+      this.$router.back()
+    }
   }
 })
-
-const books = computed(() => Array.isArray(data.value) ? data.value : [])
-
-// Submit loan request
-const submitBorrow = async () => {
-  if (!selectedBookId.value || !dueDate.value) return
-
-  const { data, error } = await useFetch('http://localhost:8080/api/loans', {
-    method: 'POST',
-    body: {
-      book_id: selectedBookId.value,
-      due_date: dueDate.value
-    },
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    server: false
-  })
-
-  if (error.value) {
-    success.value = false
-    message.value = error.value?.data?.message || 'Operation failed.'
-  } else {
-    success.value = true
-    message.value = 'Loan request sent successfully.'
-    selectedBookId.value = ''
-    dueDate.value = ''
-  }
-}
-const goBack = () => {
-router.back()
-}
 </script>

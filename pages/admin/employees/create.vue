@@ -64,67 +64,85 @@
     </div>
   </template>
 
+  <script lang="ts">
+  import { defineComponent } from 'vue'
   
-  <script setup lang="ts">
-  import { ref } from 'vue'
-  import { useRouter } from 'vue-router'
-  
-  definePageMeta({ layout: 'sidebar' })
-  
-  const router = useRouter()
-  const isSubmitting = ref(false)
-  const errorMsg = ref('')
-  
-  // Form verileri
-  const employeeData = ref({
-    name: '',
-    surname: '',
-    birthday: '',
-    email: '',
-    password: '',
-    password_confirmation: ''
-  })
-  
-  // Çalışan oluşturma
-  const createEmployee = async () => {
-    isSubmitting.value = true
-    errorMsg.value = ''
-  
-    try {
-      const token = localStorage.getItem('access_token')
-      
-      // Doğum tarihi YYYY-MM-DD olarak API'ye gönderilecek, bu format doğru.
-      const payload = {
-        name: employeeData.value.name,
-        surname: employeeData.value.surname,
-        birthday: employeeData.value.birthday,
-        email: employeeData.value.email,
-        password: employeeData.value.password,
-        password_confirmation: employeeData.value.password_confirmation
-      }
-      
-      await $fetch('http://localhost:8080/api/users', {
-        method: 'POST',
-        headers: token ? { 
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json' 
-        } : {},
-        body: payload
-      })
-  
-      alert('Çalışan başarıyla oluşturuldu!')
-      router.push('/admin/employees')
-  
-    } catch (err: any) {
-      if (err?.response?.status === 401) {
-        router.push('/login')
-      } else {
-        errorMsg.value = err?.response?._data?.message || 'Çalışan oluşturulurken bir hata oluştu.'
-      }
-    } finally {
-      isSubmitting.value = false
-    }
+  type EmployeeForm = {
+    name: string
+    surname: string
+    birthday: string
+    email: string
+    password: string
+    password_confirmation: string
   }
+  
+  export default defineComponent({
+    name: 'CreateEmployeePage',
+  
+    // Sadece sayfa metası için setup kullanıyoruz (Options API ile birlikte çalışır)
+    setup() {
+      definePageMeta({ layout: 'sidebar' })
+      return {}
+    },
+  
+    data() {
+      return {
+        isSubmitting: false as boolean,
+        errorMsg: '' as string,
+        employeeData: {
+          name: '',
+          surname: '',
+          birthday: '',
+          email: '',
+          password: '',
+          password_confirmation: ''
+        } as EmployeeForm
+      }
+    },
+  
+    methods: {
+      async createEmployee() {
+        this.isSubmitting = true
+        this.errorMsg = ''
+  
+        try {
+          const token = process.client ? localStorage.getItem('access_token') : null
+  
+          // Doğum tarihi YYYY-MM-DD olarak gönderilir (input[type=date] formatı)
+          const payload = {
+            name: this.employeeData.name,
+            surname: this.employeeData.surname,
+            birthday: this.employeeData.birthday,
+            email: this.employeeData.email,
+            password: this.employeeData.password,
+            password_confirmation: this.employeeData.password_confirmation
+          }
+  
+          await $fetch('http://localhost:8080/api/users', {
+            method: 'POST',
+            headers: token
+              ? {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': 'application/json'
+                }
+              : {},
+            body: payload
+          })
+  
+          alert('Çalışan başarıyla oluşturuldu!')
+          this.$router.push('/admin/employees')
+        } catch (err: any) {
+          if (err?.response?.status === 401) {
+            this.$router.push('/login')
+          } else {
+            this.errorMsg = err?.response?._data?.message || 'Çalışan oluşturulurken bir hata oluştu.'
+          }
+        } finally {
+          this.isSubmitting = false
+        }
+      }
+    }
+  })
   </script>
   
   <style scoped>

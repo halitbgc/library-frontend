@@ -4,8 +4,9 @@
     <NuxtLink to="/visitor/books" class="btn btn-outline-primary mb-3">
       ← Go to Books
     </NuxtLink>
+
     <h3 class="mb-4 text-center fw-bold">My Borrowed Books</h3>
-    <hr class="mb-5">
+    <hr class="mb-5" />
 
     <div v-if="pending" class="d-flex justify-content-center align-items-center" style="min-height: 200px;">
       <div class="spinner-border text-primary" role="status">
@@ -69,65 +70,82 @@
   </div>
 </template>
 
-<script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+<script lang="ts">
+import { defineComponent } from 'vue'
 
-const router = useRouter()
-const errorMsg = ref('')
-const loans = ref([])
-const pending = ref(true) // Added to track loading state
+type Loan = {
+  id: number
+  book_name: string
+  status: 'pending' | 'approved' | 'returned' | 'rejected' | string
+  created_at?: string | null
+  due_date?: string | null
+  borrowed_at?: string | null
+  returned_at?: string | null
+}
 
-const token = process.client ? localStorage.getItem('access_token') : null
+export default defineComponent({
+  name: 'MyLoansPage',
 
-// Fetch loans data with a GET request
-const { data, error } = await useFetch('http://localhost:8080/api/myLoans', {
-  headers: token ? { Authorization: `Bearer ${token}` } : {},
-  server: false,
-  onResponse({ response }) {
-    if (response._data) {
-      // If API response is successful
-      loans.value = response._data
+  data() {
+    return {
+      errorMsg: '' as string,
+      loans: [] as Loan[],
+      pending: true as boolean
     }
   },
-  onResponseError({ response }) {
-    if (response?.status === 401) {
-      router.push('/login')
-    } else {
-      errorMsg.value = response?._data?.message || 'An error occurred while fetching the data.'
+
+  mounted() {
+    this.fetchLoans()
+  },
+
+  methods: {
+    async fetchLoans() {
+      this.pending = true
+      try {
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
+        const res = await $fetch<Loan[]>('http://localhost:8080/api/myLoans', {
+          headers
+        })
+
+        this.loans = Array.isArray(res) ? res : []
+        this.errorMsg = ''
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          this.$router.push('/login')
+        } else {
+          this.errorMsg = err?.response?._data?.message || 'An error occurred while fetching the data.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
+
+    getStatusText(status: Loan['status']) {
+      switch (status) {
+        case 'pending':
+          return 'Pending'
+        case 'approved':
+          return 'Approved'
+        case 'returned':
+          return 'Returned'
+        case 'rejected':
+          return 'Rejected'
+        default:
+          return 'Unknown'
+      }
+    },
+
+    formatDate(dateStr?: string | null) {
+      if (!dateStr) return '—'
+      const d = new Date(dateStr)
+      const time = d.getTime()
+      if (Number.isNaN(time)) return '—'
+      return d.toLocaleDateString('en-US')
     }
   }
 })
-
-// Manage loading by directly watching the `data` variable
-if (data.value) {
-    loans.value = data.value
-}
-pending.value = false;
-
-
-// Function to make status text more readable
-function getStatusText(status) {
-  switch (status) {
-    case 'pending':
-      return 'Pending'
-    case 'approved':
-      return 'Approved'
-    case 'returned':
-      return 'Returned'
-    case 'rejected':
-      return 'Rejected'
-    default:
-      return 'Unknown'
-  }
-}
-
-// Simple date formatter
-function formatDate(dateStr) {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr)
-  return d.toLocaleDateString('en-US')
-}
 </script>
 
 <style scoped>

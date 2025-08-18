@@ -49,8 +49,8 @@
               <tr v-for="book in books" :key="book.id">
                 <th scope="row">{{ book.id }}</th>
                 <td>{{ book.name }}</td>
-                <td>{{ book.author?.name || '—' }}</td>
-                <td>{{ book.genre?.name || '—' }}</td>
+                <td>{{ book.author}}</td>
+                <td>{{ book.genre}}</td>
                 <td>{{ book.pages }}</td>
                 <td>{{ book.published_year }}</td>
                 <td>
@@ -72,10 +72,8 @@
   </section>
 </template>
 
-<script setup lang="ts">
-import { ref, onMounted } from 'vue'
-
-definePageMeta({ layout: 'sidebar' })
+<script lang="ts">
+import { defineComponent } from 'vue'
 
 type Book = {
   id: number
@@ -86,58 +84,77 @@ type Book = {
   published_year: number
 }
 
-const books = ref<Book[]>([])
-const pending = ref(true)
-const errorMsg = ref('')
+export default defineComponent({
+  name: 'BooksPage',
 
-const fetchBooks = async () => {
-  pending.value = true
-  try {
-    const token = localStorage.getItem('access_token')
-    const res = await $fetch<Book[]>('http://localhost:8080/api/books', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
-    })
-    books.value = res
-  } catch (err: any) {
-    if (err?.response?.status === 401) {
-      navigateTo('/login')
-    } else {
-      errorMsg.value = err?.response?._data?.message || 'An error occurred while fetching book data.'
+  // Options API ile birlikte setup kullanılabilir; burada sadece meta tanımlıyoruz.
+  setup() {
+    definePageMeta({ layout: 'sidebar' })
+    return {}
+  },
+
+  data() {
+    return {
+      books: [] as Book[],
+      pending: true as boolean,
+      errorMsg: '' as string
     }
-  } finally {
-    pending.value = false
-  }
-}
+  },
 
-onMounted(fetchBooks)
+  mounted() {
+    this.fetchBooks()
+  },
 
-const refresh = () => fetchBooks()
+  methods: {
+    async fetchBooks() {
+      this.pending = true
+      try {
+        const token = localStorage.getItem('access_token')
+        const res = await $fetch<Book[]>('http://localhost:8080/api/books', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        })
+        this.books = res.data
+        this.errorMsg = ''
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          navigateTo('/login')
+        } else {
+          this.errorMsg = err?.response?._data?.message || 'An error occurred while fetching book data.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
 
-const createBook = () => {
-  navigateTo('/admin/books/create')
-}
+    refresh() {
+      this.fetchBooks()
+    },
 
-const deleteBook = async (id: number) => {
-  if (confirm('Are you sure you want to delete this book?')) {
-    try {
-      const token = localStorage.getItem('access_token')
-      await $fetch(`http://localhost:8080/api/books/${id}`, {
-        method: 'DELETE',
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      })
-      
-      // Refresh list after successful deletion
-      books.value = books.value.filter(book => book.id !== id)
-      alert('Book deleted successfully!')
-    } catch (err: any) {
-      if (err?.response?.status === 401) {
-        navigateTo('/login')
-      } else {
-        errorMsg.value = err?.response?._data?.message || 'An error occurred while deleting the book.'
+    createBook() {
+      navigateTo('/admin/books/create')
+    },
+
+    async deleteBook(id: number) {
+      if (confirm('Are you sure you want to delete this book?')) {
+        try {
+          const token = localStorage.getItem('access_token')
+          await $fetch(`http://localhost:8080/api/books/${id}`, {
+            method: 'DELETE',
+            headers: token ? { Authorization: `Bearer ${token}` } : {}
+          })
+          this.books = this.books.filter(b => b.id !== id)
+          alert('Book deleted successfully!')
+        } catch (err: any) {
+          if (err?.response?.status === 401) {
+            navigateTo('/login')
+          } else {
+            this.errorMsg = err?.response?._data?.message || 'An error occurred while deleting the book.'
+          }
+        }
       }
     }
   }
-}
+})
 </script>
 
 <style scoped>

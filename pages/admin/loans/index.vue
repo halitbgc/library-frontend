@@ -77,83 +77,101 @@
     </div>
   </template>
   
-  <script setup lang="ts">
-  import { ref, onMounted } from 'vue'
-  import { useRouter } from 'vue-router'
-  
-  definePageMeta({ layout: 'sidebar' })
-  
-  const router = useRouter()
-  const loans = ref<any[]>([])
-  const pending = ref(true)
-  const errorMsg = ref('')
-  
-  const fetchLoans = async () => {
-    pending.value = true
-    try {
-      const token = localStorage.getItem('access_token')
-      const headers = token ? { Authorization: `Bearer ${token}` } : {}
-      const res = await $fetch('http://localhost:8080/api/loans', { headers })
-      loans.value = res
-  
-    } catch (err: any) {
-      if (err?.response?.status === 401) {
-        router.push('/login')
-      } else {
-        errorMsg.value = err?.response?._data?.message || 'An error occurred while fetching loan requests.'
-      }
-    } finally {
-      pending.value = false
+  <script lang="ts">
+import { defineComponent } from 'vue'
+
+type Loan = any
+
+export default defineComponent({
+  name: 'LoansAdminPage',
+
+  // Sadece sayfa metası için setup kullanıyoruz (Options API ile birlikte çalışır)
+  setup() {
+    definePageMeta({ layout: 'sidebar' })
+    return {}
+  },
+
+  data() {
+    return {
+      loans: [] as Loan[],
+      pending: true as boolean,
+      errorMsg: '' as string
     }
-  }
-  
-  onMounted(fetchLoans)
-  
-  const refresh = () => fetchLoans()
-  
-  const approveLoan = async (id: number) => {
-    if (confirm('Are you sure you want to approve this loan request?')) {
+  },
+
+  mounted() {
+    this.fetchLoans()
+  },
+
+  methods: {
+    async fetchLoans() {
+      this.pending = true
       try {
-        const token = localStorage.getItem('access_token')
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+        const res = await $fetch<Loan[]>('http://localhost:8080/api/loans', { headers })
+        this.loans = res
+        this.errorMsg = ''
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          this.$router.push('/login')
+        } else {
+          this.errorMsg = err?.response?._data?.message || 'An error occurred while fetching loan requests.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
+
+    refresh() {
+      this.fetchLoans()
+    },
+
+    async approveLoan(id: number) {
+      if (!confirm('Are you sure you want to approve this loan request?')) return
+      try {
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
         await $fetch(`http://localhost:8080/api/loans/${id}/approve`, {
           method: 'PUT',
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
+          headers
         })
-        const loan = loans.value.find(l => l.id === id)
+        const loan = this.loans.find((l: any) => l.id === id)
         if (loan) loan.status = 'approved'
         alert('Request approved successfully!')
       } catch (err: any) {
         if (err?.response?.status === 401) {
-          router.push('/login')
+          this.$router.push('/login')
         } else {
-          errorMsg.value = err?.response?._data?.message || 'An error occurred while approving the request.'
+          this.errorMsg = err?.response?._data?.message || 'An error occurred while approving the request.'
         }
       }
-    }
-  }
-  
-  const rejectLoan = async (id: number) => {
-    if (confirm('Are you sure you want to reject this loan request?')) {
+    },
+
+    async rejectLoan(id: number) {
+      if (!confirm('Are you sure you want to reject this loan request?')) return
       try {
-        const token = localStorage.getItem('access_token')
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
         await $fetch(`http://localhost:8080/api/loans/${id}/reject`, {
           method: 'PUT',
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
+          headers
         })
-        const loan = loans.value.find(l => l.id === id)
+        const loan = this.loans.find((l: any) => l.id === id)
         if (loan) loan.status = 'rejected'
         alert('Request rejected successfully!')
       } catch (err: any) {
         if (err?.response?.status === 401) {
-          router.push('/login')
+          this.$router.push('/login')
         } else {
-          errorMsg.value = err?.response?._data?.message || 'An error occurred while rejecting the request.'
+          this.errorMsg = err?.response?._data?.message || 'An error occurred while rejecting the request.'
         }
       }
     }
   }
-  </script>
-  
+})
+</script>
+
   <style scoped>
   @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css");
   </style>

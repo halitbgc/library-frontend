@@ -96,85 +96,101 @@
 </template>
 
   
-  <script setup lang="ts">
-  import { ref, onMounted } from 'vue'
-  import { useRouter } from 'vue-router'
-  
-  definePageMeta({ layout: 'sidebar' })
-  
-  const router = useRouter()
-  const pending = ref(true)
-  const errorMsg = ref('')
-  
-  // Ziyaretçi verilerinin tip tanımı, API'den gelen JSON'a göre güncellendi
-  type Visitor = {
-    id: number;
-    name: string;
-    surname: string;
-    birthday: string;
-    email: string;
-    email_verified_at: string | null;
-    created_at: string;
-    updated_at: string;
-  }
-  
-  const visitors = ref<Visitor[]>([])
-  
-  // Modal yönetimi için yeni state'ler
-  const showModal = ref(false)
-  const selectedVisitor = ref<Visitor | null>(null)
-  
-  // Ziyaretçi listesini API'den çekme
-  const fetchVisitors = async () => {
-    pending.value = true
-    try {
-      const token = localStorage.getItem('access_token')
-      const headers = token ? { Authorization: `Bearer ${token}` } : {}
-      const res = await $fetch<Visitor[]>('http://localhost:8080/api/users/visitors', { headers })
-      visitors.value = res
-    } catch (err: any) {
-      if (err?.response?.status === 401) {
-        router.push('/login')
-      } else {
-        errorMsg.value = err?.response?._data?.message || 'Ziyaretçi verileri alınırken bir hata oluştu.'
-      }
-    } finally {
-      pending.value = false
+<script lang="ts">
+import { defineComponent } from 'vue'
+
+type Visitor = {
+  id: number
+  name: string
+  surname: string
+  birthday: string
+  email: string
+  email_verified_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export default defineComponent({
+  name: 'VisitorsListPage',
+
+  // Sadece sayfa metası için setup kullanıyoruz (Options API ile birlikte çalışır)
+  setup() {
+    definePageMeta({ layout: 'sidebar' })
+    return {}
+  },
+
+  data() {
+    return {
+      pending: true as boolean,
+      errorMsg: '' as string,
+      visitors: [] as Visitor[],
+
+      // modal state
+      showModal: false as boolean,
+      selectedVisitor: null as Visitor | null
     }
-  }
-  
-  onMounted(fetchVisitors)
-  
-  // Listeyi yeniden yükleme
-  const refresh = () => fetchVisitors()
-  
-  // Ziyaretçi detaylarını modal'da gösterme
-  const showVisitorDetails = (visitor: Visitor) => {
-    selectedVisitor.value = visitor
-    showModal.value = true
-  }
-  
-  // Ziyaretçiyi silme
-  const deleteVisitor = async (id: number) => {
-    if (confirm('Bu ziyaretçiyi silmek istediğinizden emin misiniz?')) {
+  },
+
+  mounted() {
+    this.fetchVisitors()
+  },
+
+  methods: {
+    async fetchVisitors() {
+      this.pending = true
       try {
-        const token = localStorage.getItem('access_token')
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
+        const res = await $fetch<Visitor[]>('http://localhost:8080/api/users/visitors', { headers })
+        this.visitors = res
+        this.errorMsg = ''
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          this.$router.push('/login')
+        } else {
+          this.errorMsg = err?.response?._data?.message || 'Ziyaretçi verileri alınırken bir hata oluştu.'
+        }
+      } finally {
+        this.pending = false
+      }
+    },
+
+    refresh() {
+      this.fetchVisitors()
+    },
+
+    showVisitorDetails(visitor: Visitor) {
+      this.selectedVisitor = visitor
+      this.showModal = true
+    },
+
+    async deleteVisitor(id: number) {
+      if (!confirm('Bu ziyaretçiyi silmek istediğinizden emin misiniz?')) return
+
+      try {
+        const token = process.client ? localStorage.getItem('access_token') : null
+        const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
         await $fetch(`http://localhost:8080/api/users/${id}`, {
           method: 'DELETE',
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
+          headers
         })
-        visitors.value = visitors.value.filter(visitor => visitor.id !== id)
+
+        this.visitors = this.visitors.filter(v => v.id !== id)
         alert('Ziyaretçi başarıyla silindi!')
       } catch (err: any) {
         if (err?.response?.status === 401) {
-          router.push('/login')
+          this.$router.push('/login')
         } else {
-          errorMsg.value = err?.response?._data?.message || 'Ziyaretçi silinirken bir hata oluştu.'
+          this.errorMsg = err?.response?._data?.message || 'Ziyaretçi silinirken bir hata oluştu.'
         }
       }
     }
   }
-  </script>
+})
+</script>
+
   
   <style scoped>
   @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css");

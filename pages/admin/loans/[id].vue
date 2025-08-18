@@ -77,42 +77,57 @@
     </div>
   </template>
   
-  <script setup lang="ts">
-  import { ref, onMounted } from 'vue'
-  import { useRoute, useRouter } from 'vue-router'
+  <script lang="ts">
+  import { defineComponent } from 'vue'
   
-  definePageMeta({ layout: 'sidebar' })
+  type Loan = any // API şemasını bilmiyorsak geçici olarak any kullanabiliriz
   
-  const route = useRoute()
-  const router = useRouter()
-  const loan = ref<any | null>(null)
-  const pending = ref(true)
-  const errorMsg = ref('')
+  export default defineComponent({
+    name: 'LoanDetailPage',
   
-  // Fetch loan details from API
-  const fetchLoanDetails = async () => {
-    pending.value = true
-    try {
-      const token = localStorage.getItem('access_token')
-      const headers = token ? { Authorization: `Bearer ${token}` } : {}
-      const loanId = route.params.id
+    // Sadece sayfa metası için setup kullanıyoruz (Options API ile birlikte çalışır)
+    setup() {
+      definePageMeta({ layout: 'sidebar' })
+      return {}
+    },
   
-      const res = await $fetch(`http://localhost:8080/api/loans/${loanId}`, { headers })
-      loan.value = res
-  
-    } catch (err: any) {
-      if (err?.response?.status === 401) {
-        router.push('/login')
-      } else {
-        errorMsg.value = err?.response?._data?.message || 'An error occurred while fetching loan details.'
+    data() {
+      return {
+        loan: null as Loan | null,
+        pending: true as boolean,
+        errorMsg: '' as string
       }
-    } finally {
-      pending.value = false
-    }
-  }
+    },
   
-  onMounted(fetchLoanDetails)
+    mounted() {
+      this.fetchLoanDetails()
+    },
+  
+    methods: {
+      async fetchLoanDetails() {
+        this.pending = true
+        try {
+          const token = process.client ? localStorage.getItem('access_token') : null
+          const headers = token ? { Authorization: `Bearer ${token}` } : {}
+          const loanId = this.$route.params.id
+  
+          const res = await $fetch<Loan>(`http://localhost:8080/api/loans/${loanId}`, { headers })
+          this.loan = res
+          this.errorMsg = ''
+        } catch (err: any) {
+          if (err?.response?.status === 401) {
+            this.$router.push('/login')
+          } else {
+            this.errorMsg = err?.response?._data?.message || 'An error occurred while fetching loan details.'
+          }
+        } finally {
+          this.pending = false
+        }
+      }
+    }
+  })
   </script>
+  
   
   <style scoped>
   @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css");
