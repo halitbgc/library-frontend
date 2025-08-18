@@ -21,14 +21,14 @@
             <i class="bi bi-person-circle fs-5 text-secondary me-3"></i>
             <div>
               <p class="mb-0 text fw-bold">Author:</p>
-              <p class="lead mb-0">{{ book.author }}</p>
+              <p class="lead mb-0">{{ book.author.name }}</p>
             </div>
           </div>
           <div class="d-flex align-items-center">
             <i class="bi bi-bookmark fs-5 text-secondary me-3"></i>
             <div>
               <p class="mb-0 text fw-bold">Genre:</p>
-              <p class="lead mb-0">{{ book.genre }}</p>
+              <p class="lead mb-0">{{ book.genre.name }}</p>
             </div>
           </div>
           
@@ -49,7 +49,7 @@
         <div class="mt-5 d-flex gap-3 align-items-center">
           <button @click="borrowBook(book.id)" class="btn btn-primary" :disabled="borrowing">
             <span v-if="borrowing" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-            {{ borrowing ? 'İstek Gönderiliyor...' : 'Bu Kitabı Ödünç Al' }}
+            {{ borrowing ? 'Sending Request...' : 'Borrow This Book' }}
           </button>
           <button @click="router.back()" class="btn btn-outline-primary">Back</button>
         </div>
@@ -78,7 +78,7 @@ const borrowSuccess = ref(false)
 const fetchBookDetails = async () => {
   pending.value = true
   try {
-    const token = localStorage.getItem('access_token')
+    const token = localStorage.getItem('access_token') 
     const headers = token ? { Authorization: `Bearer ${token}` } : {}
 
     const res = await $fetch(`http://localhost:8080/api/books/${route.params.id}`, { headers })
@@ -116,7 +116,7 @@ const borrowBook = async (bookId) => {
   
   const dueDate = calculateDueDate();
 
-  if (!confirm(`Bu kitabı ödünç almak istediğinize emin misiniz? Son teslim tarihi: ${new Date(dueDate).toLocaleDateString()}.`)) {
+  if (!confirm(`Are you sure you want to borrow this book? The due date is ${new Date(dueDate).toLocaleDateString()}.`)) {
     borrowing.value = false;
     return;
   }
@@ -135,14 +135,14 @@ const borrowBook = async (bookId) => {
     });
 
     borrowSuccess.value = true;
-    borrowMessage.value = 'Ödünç alma isteğiniz başarıyla gönderildi. Yönlendiriliyorsunuz...';
+    borrowMessage.value = 'Your loan request has been sent successfully. Redirecting...';
     setTimeout(() => {
       router.push('/visitor/loans');
     }, 1500);
 
   } catch (err) {
     borrowSuccess.value = false;
-    borrowMessage.value = err.response?._data?.message || 'İstek gönderilirken bir hata oluştu.';
+    borrowMessage.value = err.response?._data?.message || 'An error occurred while sending the request.';
   } finally {
     borrowing.value = false;
   }

@@ -3,26 +3,24 @@
     <div class="d-flex align-items-center justify-content-between mb-3">
       <h3 class="mb-0">Books</h3>
       <div class="d-flex gap-2">
-        <NuxtLink to="/visitor/loans" class="btn btn-outline-primary btn-sm">Ödünçlerim</NuxtLink>
-        <NuxtLink to="/visitor/borrow" class="btn btn-primary btn-sm">Kitap Ödünç Al</NuxtLink>
+        <NuxtLink to="/visitor/loans" class="btn btn-outline-primary btn-sm">My Loans</NuxtLink>
+        <NuxtLink to="/visitor/borrow" class="btn btn-primary btn-sm">Borrow a Book</NuxtLink>
         <button class="btn btn-outline-secondary btn-sm" @click="refresh">Refresh</button>
         <button class="btn btn-danger btn-sm" @click="logout">Logout</button>
       </div>
     </div>
-
-    
     
     <div v-if="pending" class="d-flex justify-content-center align-items-center py-5">
       <div class="spinner-border text-primary" role="status">
         <span class="visually-hidden">Loading...</span>
       </div>
-      <p class="ms-3 text-muted">Book loading...</p>
+      <p class="ms-3 text-muted">Loading books...</p>
     </div>
     <div v-else-if="errorMsg" class="alert alert-danger text-center shadow-sm" role="alert">
-      <strong>Hata!</strong> {{ errorMsg }}
+      <strong>Error!</strong> {{ errorMsg }}
     </div>
     <div v-else-if="books.length === 0" class="alert alert-info text-center shadow-sm" role="alert">
-      Hiç kitap bulunamadı.
+      No books found.
     </div>
 
     <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4" v-else>
@@ -33,10 +31,10 @@
               <h5 class="card-title fw-bold text-truncate text-primary mb-1">{{ b.name }}</h5>
               <div class="d-flex align-items-center text-muted mb-2">
                 <i class="bi bi-person me-1"></i>
-                <small>{{ b.author?.name || 'Bilinmeyen Yazar' }}</small>
+                <small>{{ b.author?.name || 'Unknown Author' }}</small>
                 <span class="mx-2">•</span>
                 <i class="bi bi-tag me-1"></i>
-                <small>{{ b.genre?.name || 'Tür yok' }}</small>
+                <small>{{ b.genre?.name || 'No genre' }}</small>
               </div>
               
               <hr class="my-2">
@@ -48,7 +46,7 @@
                   {{ formatYear(b.published_year) }}
                 </span>
                 <span class="badge bg-primary fw-bold rounded-pill">
-                  {{ b.pages }} sayfa
+                  {{ b.pages }} pages
                 </span>
               </div>
             </div>
@@ -88,18 +86,18 @@
   const router = useRouter()
   const errorMsg = ref<string>('')
   
-  // localStorage sadece client’ta var → useFetch'i client’ta çalıştırıyoruz
+  // localStorage is only available on the client -> we run useFetch on the client
   const token = process.client ? localStorage.getItem('access_token') : null
   
   const { data, pending, error, refresh } = await useFetch('http://localhost:8080/api/books', {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
-    server: false,           // SSR'da çalışmasın, client’ta çalışsın
+    server: false,      // Don't run on SSR, run on client
     onResponseError({ response }) {
       if (response?.status === 401) {
-        // yetkisiz → login'e yönlendir
+        // unauthorized -> redirect to login
         router.push('/login')
       } else {
-        errorMsg.value = response?._data?.message || 'Liste alınırken bir hata oluştu.'
+        errorMsg.value = response?._data?.message || 'An error occurred while fetching the list.'
       }
     }
   })
@@ -108,14 +106,13 @@
   
   function formatYear(dateStr?: string) {
     if (!dateStr) return '—'
-    // "1994-09-22" gibi geliyorsa sadece yılı göster
+    // if it comes as "1994-09-22", show only the year
     return new Date(dateStr).getFullYear() || dateStr
   }
   const logout = () => {
-  localStorage.removeItem('access_token')
-  localStorage.removeItem('token_type')
-  localStorage.removeItem('role')
-  router.push('/login')
-}
+    localStorage.removeItem('access_token')
+    localStorage.removeItem('token_type')
+    localStorage.removeItem('role')
+    router.push('/login')
+  }
 </script>
-  
