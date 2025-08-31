@@ -8,9 +8,7 @@
       <button class="btn btn-primary" @click="createBook">
         <i class="bi bi-plus-lg me-1"></i> Create Book
       </button>
-      <button class="btn btn-outline-secondary" @click="refresh">
-        <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-      </button>
+      <RefreshButton @refresh="refresh" />
     </div>
   </header>
 
@@ -33,42 +31,32 @@
     <div v-else class="card shadow-sm border-0">
       <div class="card-body p-0">
         <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th scope="col" style="width: 5%">ID</th>
-                <th scope="col" style="width: 25%">Book Name</th>
-                <th scope="col" style="width: 15%">Author</th>
-                <th scope="col" style="width: 15%">Genre</th>
-                <th scope="col" style="width: 10%">Pages</th>
-                <th scope="col" style="width: 10%">Published Year</th>
-                <th scope="col" style="width: 20%">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="book in books" :key="book.id">
-                <th scope="row">{{ book.id }}</th>
-                <td>{{ book.name }}</td>
-                <td>{{ book.author}}</td>
-                <td>{{ book.genre}}</td>
-                <td>{{ book.pages }}</td>
-                <td>{{ book.published_year }}</td>
-                <td>
-                  <div class="d-flex gap-2">
-                    <NuxtLink :to="`/admin/books/edit/${book.id}`" class="btn btn-sm btn-warning">
-                      <i class="bi bi-pencil"></i>
-                    </NuxtLink>
-                    <button class="btn btn-sm btn-danger" @click="deleteBook(book.id)">
-                      <i class="bi bi-trash"></i>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <BookTable :data="books" @delete-book="deleteBook" />
         </div>
       </div>
     </div>
+
+    <!-- Pagination Controls -->
+    <nav v-if="lastPage > 1" class="d-flex justify-content-center mt-3">
+      <ul class="pagination">
+        <li class="page-item" :class="{ disabled: currentPage === 1 }">
+          <button class="page-link" @click="changePage(currentPage - 1)">Previous</button>
+        </li>
+
+        <li
+          v-for="page in lastPage"
+          :key="page"
+          class="page-item"
+          :class="{ active: currentPage === page }"
+        >
+          <button class="page-link" @click="changePage(page)">{{ page }}</button>
+        </li>
+
+        <li class="page-item" :class="{ disabled: currentPage === lastPage }">
+          <button class="page-link" @click="changePage(currentPage + 1)">Next</button>
+        </li>
+      </ul>
+    </nav>
   </section>
 </template>
 
@@ -87,7 +75,6 @@ type Book = {
 export default defineComponent({
   name: 'BooksPage',
 
-  // Options API ile birlikte setup kullanılabilir; burada sadece meta tanımlıyoruz.
   setup() {
     definePageMeta({ layout: 'sidebar' })
     return {}
@@ -97,7 +84,9 @@ export default defineComponent({
     return {
       books: [] as Book[],
       pending: true as boolean,
-      errorMsg: '' as string
+      errorMsg: '' as string,
+      currentPage: 1 as number,
+      lastPage: 1 as number
     }
   },
 
@@ -106,14 +95,14 @@ export default defineComponent({
   },
 
   methods: {
-    async fetchBooks() {
+    async fetchBooks(page = 1) {
       this.pending = true
       try {
-        const token = localStorage.getItem('access_token')
-        const res = await $fetch<Book[]>('http://localhost:8080/api/books', {
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
-        })
-        this.books = res.data
+        const response = await this.$api.get(`/books?page=${page}`)
+
+        this.books = response.data.data
+        this.currentPage = response.data.meta.current_page
+        this.lastPage = response.data.meta.last_page
         this.errorMsg = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {
@@ -127,7 +116,13 @@ export default defineComponent({
     },
 
     refresh() {
-      this.fetchBooks()
+      this.fetchBooks(this.currentPage)
+    },
+
+    changePage(page: number) {
+      if (page >= 1 && page <= this.lastPage) {
+        this.fetchBooks(page)
+      }
     },
 
     createBook() {
@@ -135,24 +130,47 @@ export default defineComponent({
     },
 
     async deleteBook(id: number) {
-      if (confirm('Are you sure you want to delete this book?')) {
-        try {
-          const token = localStorage.getItem('access_token')
-          await $fetch(`http://localhost:8080/api/books/${id}`, {
-            method: 'DELETE',
-            headers: token ? { Authorization: `Bearer ${token}` } : {}
-          })
-          this.books = this.books.filter(b => b.id !== id)
-          alert('Book deleted successfully!')
-        } catch (err: any) {
-          if (err?.response?.status === 401) {
-            navigateTo('/login')
-          } else {
-            this.errorMsg = err?.response?._data?.message || 'An error occurred while deleting the book.'
-          }
+      try {
+        // Confirmation popup
+        const result = await this.$swal.fire({
+          title: 'Are you sure?',
+          text: 'Do you really want to delete this book? This action cannot be undone.',
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: 'Yes, Delete',
+          cancelButtonText: 'Cancel'
+        });
+
+        // If user cancels
+        if (!result.isConfirmed) return;
+
+        // API request
+        await this.$api.delete(`/books/${id}`);
+
+        // Success popup
+        await this.$swal.fire({
+          title: 'Deleted!',
+          text: 'The book has been deleted successfully.',
+          icon: 'success',
+          confirmButtonText: 'OK'
+        });
+
+        this.refresh();
+      } catch (err: any) {
+        if (err?.response?.status === 401) {
+          navigateTo('/login');
+        } else {
+          const errorMessage = err?.response?.data?.message || 'An error occurred while deleting the book.';
+          this.$swal.fire({
+            title: 'Error!',
+            text: errorMessage,
+            icon: 'error',
+            confirmButtonText: 'OK'
+          });
         }
       }
     }
+
   }
 })
 </script>

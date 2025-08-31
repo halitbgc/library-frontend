@@ -5,9 +5,7 @@
           <h2 class="h4 mb-0 fw-bold">Visitors</h2>
           <small class="text-muted">List of users who visited the library</small>
         </div>
-        <button class="btn btn-outline-secondary" @click="refresh">
-          <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-        </button>
+        <RefreshButton @refresh="refresh" />
       </header>
   
       <div v-if="pending" class="d-flex justify-content-center align-items-center py-5">
@@ -139,11 +137,8 @@ export default defineComponent({
     async fetchVisitors() {
       this.pending = true
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-
-        const res = await $fetch<Visitor[]>('http://localhost:8080/api/users/visitors', { headers })
-        this.visitors = res
+        const res = await this.$api.get('/users/visitors')
+        this.visitors = res.data
         this.errorMsg = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {
@@ -169,13 +164,7 @@ export default defineComponent({
       if (!confirm('Bu ziyaretçiyi silmek istediğinizden emin misiniz?')) return
 
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-
-        await $fetch(`http://localhost:8080/api/users/${id}`, {
-          method: 'DELETE',
-          headers
-        })
+        await this.$api.get(`/users/${id}`)
 
         this.visitors = this.visitors.filter(v => v.id !== id)
         alert('Ziyaretçi başarıyla silindi!')

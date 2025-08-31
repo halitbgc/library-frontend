@@ -69,9 +69,18 @@ import { defineComponent } from 'vue'
 export default defineComponent({
   name: 'VisitorBookDetailPage',
 
+  setup() {
+    const router = useRouter();
+    const { $api, $swal } = useNuxtApp(); // $swal'ı enjekte et
+    return {
+      router,
+      $api,
+      $swal // $swal'ı return et
+    };
+  },
   data() {
     return {
-      book: null as Book | null,
+      book: null as Book,
       errorMsg: '' as string,
       pending: true as boolean,
       borrowing: false as boolean,
@@ -88,12 +97,9 @@ export default defineComponent({
     async fetchBookDetails() {
       this.pending = true
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-
         const id = this.$route.params.id
-        const res = await $fetch<Book>(`http://localhost:8080/api/books/${id}`, { headers })
-        this.book = res.data
+        const res = await this.$api.get(`books/${id}`)
+        this.book = res.data.data
         this.errorMsg = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {
@@ -132,38 +138,49 @@ export default defineComponent({
     },
 
     async borrowBook(bookId: number) {
-      this.borrowing = true
-      this.borrowMessage = ''
+      this.borrowing = true;
+
       try {
-        const dueDate = this.calculateDueDate()
-        if (!confirm(`Are you sure you want to borrow this book? The due date is ${new Date(dueDate).toLocaleDateString()}.`)) {
-          this.borrowing = false
-          return
-        }
+      const dueDate = this.calculateDueDate();
 
-        const token = process.client ? localStorage.getItem('access_token') : null
-        if (!token) {
-          this.$router.push('/login')
-          return
-        }
+      // Onay popup
+      const result = await this.$swal.fire({
+        title: 'Borrow Confirmation',
+        text: `Are you sure you want to borrow this book? The due date is ${new Date(dueDate).toLocaleDateString()}.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, Borrow',
+        cancelButtonText: 'Cancel'
+      });
 
-        await $fetch('http://localhost:8080/api/loans', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: { book_id: bookId, due_date: dueDate }
-        })
-
-        this.borrowSuccess = true
-        this.borrowMessage = 'Your loan request has been sent successfully. Redirecting...'
-        setTimeout(() => this.$router.push('/visitor/loans'), 1500)
-      } catch (err: any) {
-        this.borrowSuccess = false
-        this.borrowMessage = err?.response?._data?.message || 'An error occurred while sending the request.'
-      } finally {
-        this.borrowing = false
+      if (!result.isConfirmed) {
+        this.borrowing = false;
+        return;
       }
+
+      // Token kontrolü
+      const token = process.client ? localStorage.getItem('access_token') : null;
+      if (!token) {
+        this.$router.push('/login');
+        return;
+      }
+
+      // API isteği
+      await this.$api.post('/loans', { book_id: bookId, due_date: dueDate });
+
+      // Başarı popup
+      await this.$swal.fire('Başarılı!', 'Ödünç alma talebiniz başarıyla gönderildi.', 'success');
+
+      // Loans sayfasına yönlendir
+      this.$router.push('/visitor/loans');
+    } catch (err: any) {
+      const errorMessage = err?.response?.data?.message || 'İstek gönderilirken bir hata oluştu.';
+      this.$swal.fire('Hata!', errorMessage, 'error');
+    } finally {
+      this.borrowing = false;
     }
   }
+}
 })
 </script>
 

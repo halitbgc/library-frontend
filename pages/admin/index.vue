@@ -5,9 +5,7 @@
       <h2 class="h4 mb-0 fw-bold">Dashboard</h2>
       <small class="text-muted">General summary and metrics</small>
     </div>
-    <button class="btn btn-outline-secondary" @click="refresh">
-      <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-    </button>
+    <RefreshButton @refresh="refresh" />
   </header>
 
   <section class="p-3 p-lg-4">
@@ -152,11 +150,8 @@ export default defineComponent({
     async fetchDashboard() {
       this.pending = true
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const res = await $fetch<DashboardRes>('http://localhost:8080/api/dashboard', {
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
-        })
-        this.dashboardData = res
+        const res = await this.$api.get('/dashboard')
+        this.dashboardData = res.data
         this.errorMsg = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {

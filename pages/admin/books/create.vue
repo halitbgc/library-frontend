@@ -123,16 +123,14 @@ export default defineComponent({
   methods: {
     async fetchDataForForm() {
       try {
-        const token = localStorage.getItem('access_token')
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-
         const [authorsRes, genresRes] = await Promise.all([
-          $fetch<Author[]>('http://localhost:8080/api/authors', { headers }),
-          $fetch<Genre[]>('http://localhost:8080/api/genres', { headers })
+          this.$api.get('/authors'),
+          this.$api.get('/genres')
         ])
 
-        this.authors = authorsRes
-        this.genres = genresRes
+        this.authors = authorsRes.data
+        this.genres = genresRes.data
+        
         this.errorMsg = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {
@@ -148,8 +146,6 @@ export default defineComponent({
     async createBook() {
       this.isSubmitting = true
       try {
-        const token = localStorage.getItem('access_token')
-
         // YYYY-MM-DD -> DD.MM.YYYY
         const [year, month, day] = (this.bookData.published_date || '').split('-')
         const formattedDate = day && month && year ? `${day}.${month}.${year}` : ''
@@ -163,16 +159,7 @@ export default defineComponent({
           pages: this.bookData.pages
         }
 
-        await $fetch('http://localhost:8080/api/books', {
-          method: 'POST',
-          headers: token
-            ? {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json'
-              }
-            : {},
-          body: payload
-        })
+        await this.$api.post('/books', payload)
 
         alert('Kitap başarıyla oluşturuldu!')
         this.$router.push('/admin/books')

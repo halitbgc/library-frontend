@@ -164,17 +164,15 @@ export default defineComponent({
 
     async fetchInitialData() {
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
         const bookId = this.$route.params.id
 
         const [bookRes, authorsRes, genresRes] = await Promise.all([
-          $fetch<any>(`http://localhost:8080/api/books/${bookId}`, { headers }),
-          $fetch<Author[]>('http://localhost:8080/api/authors', { headers }),
-          $fetch<Genre[]>('http://localhost:8080/api/genres', { headers })
+          this.$api.get(`/books/${bookId}`),
+          this.$api.get('/authors'),
+          this.$api.get('genres')
         ])
         
-        const book = bookRes.data 
+        const book = bookRes.data.data
 
         this.bookData.name = book.name
         this.bookData.description = book.description
@@ -189,8 +187,8 @@ export default defineComponent({
         this.bookData.created_at = new Date(book.created_at).toLocaleString()
         this.bookData.updated_at = new Date(book.updated_at).toLocaleString()
 
-        this.authors = authorsRes
-        this.genres  = genresRes
+        this.authors = authorsRes.data
+        this.genres  = genresRes.data
         this.errorMsg = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {
@@ -206,11 +204,6 @@ export default defineComponent({
     async updateBook() {
       this.isSubmitting = true
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token
-          ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
-          : {}
-
         const payload = {
           name: this.bookData.name,
           description: this.bookData.description,
@@ -220,14 +213,11 @@ export default defineComponent({
           pages: this.bookData.pages
         }
 
-        await $fetch(`http://localhost:8080/api/books/${this.$route.params.id}`, {
-          method: 'PUT',
-          headers,
-          body: payload
-        })
+        await this.$api.put(`/books/${this.$route.params.id}`, payload)
 
         alert('Kitap başarıyla güncellendi!')
         this.$router.push('/admin/books')
+
       } catch (err: any) {
         if (err?.response?.status === 401) {
           this.$router.push('/login')

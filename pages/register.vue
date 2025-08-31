@@ -2,7 +2,7 @@
   <div class="container d-flex justify-content-center align-items-center vh-100">
     <div class="card p-4 shadow" style="max-width: 400px; width: 100%;">
       <h2 class="card-title text-center mb-4">Kayıt Ol</h2>
-      
+
       <div v-if="message" :class="{'alert-success': success, 'alert-danger': !success}" class="alert text-center">
         {{ message }}
       </div>
@@ -36,54 +36,56 @@
       </form>
 
       <div class="text-center mt-3">
-        <button @click="router.push('/login')" class="btn btn-link">Zaten hesabın var mı? Giriş yap</button>
+        <button @click="goToLogin" class="btn btn-link">Zaten hesabın var mı? Giriş yap</button>
       </div>
     </div>
   </div>
 </template>
 
-<script setup>
-import { ref } from 'vue'
+<script>
 import { useRouter } from 'vue-router'
+import { useFetch } from '#app'
 
-const router = useRouter()
-
-const name = ref('')
-const surname = ref('')
-const birthday = ref('')
-const email = ref('')
-const password = ref('')
-const passwordConfirmation = ref('')
-const message = ref('')
-const success = ref(false)
-
-const register = async () => {
-  try {
-    const { data, error } = await useFetch('http://localhost:8080/api/register', {
-      method: 'POST',
-      body: {
-        name: name.value,
-        surname: surname.value,
-        birthday: birthday.value,
-        email: email.value,
-        password: password.value,
-        password_confirmation: passwordConfirmation.value
-      }
-    })
-
-    if (error.value) {
-      success.value = false
-      message.value = error.value.data?.message || 'Hata oluştu'
-    } else {
-      success.value = true
-      message.value = 'Kayıt başarılı! Giriş sayfasına yönlendiriliyorsunuz...'
-      setTimeout(() => {
-        router.push('/login')
-      }, 1200)
+export default {
+  data() {
+    return {
+      name: '',
+      surname: '',
+      birthday: '',
+      email: '',
+      password: '',
+      passwordConfirmation: '',
+      message: '',
+      success: false,
+      router: useRouter()
     }
-  } catch (err) {
-    success.value = false
-    message.value = 'İstek hatası'
+  },
+  methods: {
+    async register() {
+      try {
+        const response = await this.$api.post('/register', {
+          name: this.name,
+          surname: this.surname,
+          birthday: this.birthday,
+          email: this.email,
+          password: this.password,
+          password_confirmation: this.passwordConfirmation
+        })
+
+        const data = response.data // basarili yanit verisi
+
+        this.success = true
+        this.message = 'Kayıt başarılı! Giriş sayfasına yönlendiriliyorsunuz...'
+        setTimeout(() => { this.router.push('/login') }, 1200)
+
+      } catch (err) {
+        this.success = false
+        this.message = err.response?.data?.message || 'Error'
+      }
+    },
+    goToLogin() {
+      this.router.push('/login')
+    }
   }
 }
 </script>

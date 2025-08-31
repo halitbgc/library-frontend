@@ -5,9 +5,7 @@
           <h2 class="h4 mb-0 fw-bold">Kitap Teslim Etme</h2>
           <small class="text-muted">Onaylanmış ödünç alma isteklerini yönetin ve kitapları teslim edin.</small>
         </div>
-        <button class="btn btn-outline-secondary" @click="refresh">
-          <i class="bi bi-arrow-clockwise me-1"></i> Yenile
-        </button>
+        <RefreshButton @refresh="refresh" />
       </header>
   
       <div v-if="pending" class="d-flex justify-content-center align-items-center py-5">
@@ -90,8 +88,8 @@ export default defineComponent({
         const token = process.client ? localStorage.getItem('access_token') : null
         const headers = token ? { Authorization: `Bearer ${token}` } : {}
 
-        const res = await $fetch<ApprovedLoan[]>('http://localhost:8080/api/loans_approved', { headers })
-        this.approvedLoans = res
+        const res = await this.$api.get('/loans_approved')
+        this.approvedLoans = res.data
         this.errorMsg = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {
@@ -112,13 +110,7 @@ export default defineComponent({
       if (!confirm('Kitabın kullanıcıya teslim edildiğini onaylıyor musunuz? Bu işlem geri alınamaz.')) return
 
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-
-        await $fetch(`http://localhost:8080/api/loans/${id}/borrowed`, {
-          method: 'PUT',
-          headers
-        })
+        await this.$api.put(`/loans/${id}/borrowed`)
 
         // UI'da teslim edilen kaydı listeden kaldır
         this.approvedLoans = this.approvedLoans.filter((loan: any) => loan.id !== id)

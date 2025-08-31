@@ -5,9 +5,7 @@
           <h2 class="h4 mb-0 fw-bold">Return Books</h2>
           <small class="text-muted">Manage and accept returned books.</small>
         </div>
-        <button class="btn btn-outline-secondary" @click="refresh">
-          <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-        </button>
+        <RefreshButton @refresh="refresh" />
       </header>
   
       <div v-if="pending" class="d-flex justify-content-center align-items-center py-5">
@@ -90,10 +88,8 @@ export default defineComponent({
     async fetchBorrowedLoans() {
       this.pending = true
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-        const res = await $fetch<BorrowedLoan[]>('http://localhost:8080/api/loans/borrowed', { headers })
-        this.borrowedLoans = res
+        const res = await this.$api.get('/loans/borrowed')
+        this.borrowedLoans = res.data
         this.errorMsg = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {
@@ -117,12 +113,8 @@ export default defineComponent({
     async returnBook(id: number) {
       if (!confirm('Are you sure you want to confirm the book has been returned? This action is irreversible.')) return
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-        await $fetch(`http://localhost:8080/api/loans/${id}/returned`, {
-          method: 'PUT',
-          headers
-        })
+        await this.$api.put(`http://localhost:8080/api/loans/${id}/returned`)
+
         this.borrowedLoans = this.borrowedLoans.filter((loan: any) => loan.id !== id)
         alert('Book returned successfully!')
       } catch (err: any) {

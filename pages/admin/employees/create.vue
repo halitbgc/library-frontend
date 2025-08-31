@@ -106,8 +106,6 @@
         this.errorMsg = ''
   
         try {
-          const token = process.client ? localStorage.getItem('access_token') : null
-  
           // Doğum tarihi YYYY-MM-DD olarak gönderilir (input[type=date] formatı)
           const payload = {
             name: this.employeeData.name,
@@ -118,19 +116,11 @@
             password_confirmation: this.employeeData.password_confirmation
           }
   
-          await $fetch('http://localhost:8080/api/users', {
-            method: 'POST',
-            headers: token
-              ? {
-                  Authorization: `Bearer ${token}`,
-                  'Content-Type': 'application/json'
-                }
-              : {},
-            body: payload
-          })
+          await this.$api.post('/users', payload)
   
-          alert('Çalışan başarıyla oluşturuldu!')
+          alert('Created successfly!')
           this.$router.push('/admin/employees')
+
         } catch (err: any) {
           if (err?.response?.status === 401) {
             this.$router.push('/login')

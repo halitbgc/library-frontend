@@ -9,9 +9,7 @@
           <NuxtLink to="/admin/employees/create" class="btn btn-primary">
             <i class="bi bi-plus-circle me-1"></i> Add Employee
           </NuxtLink>
-          <button class="btn btn-outline-secondary" @click="refresh">
-            <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-          </button>
+          <RefreshButton @refresh="refresh" />
         </div>
       </header>
   
@@ -153,12 +151,11 @@ export default defineComponent({
     async fetchEmployees() {
       this.pending = true
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-
-        const res = await $fetch<Employee[]>('http://localhost:8080/api/users/employees', { headers })
-        this.employees = res
+        const res = await this.$api.get('/users/employees')
+        
+        this.employees = res.data
         this.errorMsg = ''
+
       } catch (err: any) {
         if (err?.response?.status === 401) {
           this.$router.push('/login')
@@ -183,13 +180,7 @@ export default defineComponent({
       if (!confirm('Bu çalışanı silmek istediğinizden emin misiniz?')) return
 
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-
-        await $fetch(`http://localhost:8080/api/users/${id}`, {
-          method: 'DELETE',
-          headers
-        })
+        await this.$api.delete(`/users/${id}`)
 
         this.employees = this.employees.filter(e => e.id !== id)
         alert('Çalışan başarıyla silindi!')

@@ -107,12 +107,10 @@
       async fetchLoanDetails() {
         this.pending = true
         try {
-          const token = process.client ? localStorage.getItem('access_token') : null
-          const headers = token ? { Authorization: `Bearer ${token}` } : {}
           const loanId = this.$route.params.id
   
-          const res = await $fetch<Loan>(`http://localhost:8080/api/loans/${loanId}`, { headers })
-          this.loan = res
+          const res = await this.$api.get<Loan>(`loans/${loanId}`)
+          this.loan = res.data
           this.errorMsg = ''
         } catch (err: any) {
           if (err?.response?.status === 401) {

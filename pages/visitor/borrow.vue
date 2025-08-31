@@ -18,7 +18,7 @@
         <select v-model="selectedBookId" class="form-select" required>
           <option disabled value="">Please select a book</option>
           <option v-for="book in books" :key="book.id" :value="book.id">
-            {{ book.name }} — {{ book.author?.name || 'No Author' }}
+            {{ book.name }} — {{ book.author || 'No Author' }}
           </option>
         </select>
       </div>
@@ -45,8 +45,7 @@
 <script lang="ts">
 import { defineComponent } from 'vue'
 
-type Author = { id: number; name: string }
-type Book    = { id: number; name: string; author?: Author | null }
+type Book    = { id: number; name: string; author: string}
 
 export default defineComponent({
   name: 'BorrowBookPage',
@@ -86,13 +85,8 @@ export default defineComponent({
     async fetchBooks() {
       this.pending = true
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-
-        const res = await $fetch<Book[]>('http://localhost:8080/api/books', {
-          headers
-        })
-        this.books = res.data
+        const res = await this.$api.get('http://localhost:8080/api/books')
+        this.books = res.data.data
         this.message = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {
@@ -110,16 +104,9 @@ export default defineComponent({
       if (!this.selectedBookId || !this.dueDate) return
       this.pending = true
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-
-        await $fetch('http://localhost:8080/api/loans', {
-          method: 'POST',
-          headers,
-          body: {
+        await this.$api.post('/loans', {
             book_id: this.selectedBookId,
             due_date: this.dueDate
-          }
         })
 
         this.success = true

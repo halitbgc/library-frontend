@@ -6,9 +6,7 @@
           <h2 class="h4 mb-0 fw-bold">Loan Requests</h2>
           <small class="text-muted">Manage loan requests from users.</small>
         </div>
-        <button class="btn btn-outline-secondary" @click="refresh">
-          <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-        </button>
+        <RefreshButton @refresh="refresh" />
       </header>
   
       <!-- Durum Mesajları -->
@@ -107,10 +105,8 @@ export default defineComponent({
     async fetchLoans() {
       this.pending = true
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-        const res = await $fetch<Loan[]>('http://localhost:8080/api/loans', { headers })
-        this.loans = res
+        const res = await this.$api.get('http://localhost:8080/api/loans')
+        this.loans = res.data
         this.errorMsg = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {
@@ -130,12 +126,8 @@ export default defineComponent({
     async approveLoan(id: number) {
       if (!confirm('Are you sure you want to approve this loan request?')) return
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-        await $fetch(`http://localhost:8080/api/loans/${id}/approve`, {
-          method: 'PUT',
-          headers
-        })
+        await this.$api.put(`/loans/${id}/approve`)
+
         const loan = this.loans.find((l: any) => l.id === id)
         if (loan) loan.status = 'approved'
         alert('Request approved successfully!')
@@ -151,12 +143,8 @@ export default defineComponent({
     async rejectLoan(id: number) {
       if (!confirm('Are you sure you want to reject this loan request?')) return
       try {
-        const token = process.client ? localStorage.getItem('access_token') : null
-        const headers = token ? { Authorization: `Bearer ${token}` } : {}
-        await $fetch(`http://localhost:8080/api/loans/${id}/reject`, {
-          method: 'PUT',
-          headers
-        })
+        await this.$api.put(`/loans/${id}/reject`)
+
         const loan = this.loans.find((l: any) => l.id === id)
         if (loan) loan.status = 'rejected'
         alert('Request rejected successfully!')

@@ -105,11 +105,9 @@ export default defineComponent({
         const token = process.client ? localStorage.getItem('access_token') : null
         const headers = token ? { Authorization: `Bearer ${token}` } : {}
 
-        const res = await $fetch<Loan[]>('http://localhost:8080/api/myLoans', {
-          headers
-        })
+        const res = await this.$api.get('http://localhost:8080/api/myLoans')
 
-        this.loans = Array.isArray(res) ? res : []
+        this.loans = Array.isArray(res.data) ? res.data : []
         this.errorMsg = ''
       } catch (err: any) {
         if (err?.response?.status === 401) {
